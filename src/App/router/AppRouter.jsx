@@ -1,130 +1,99 @@
-import { createBrowserRouter, Navigate } from "react-router-dom";
-import { SignedIn, SignedOut, RedirectToSignIn } from "@clerk/clerk-react";
-import Login from "../../pages/Login.jsx";
-import Home from "../../pages/Home.jsx";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { SignIn, SignUp, useUser } from "@clerk/clerk-react";
+import AdminLayout from "@/layouts/AdminLayout";
+import ProtectedRoute from "@/App/providers/ProtectedRoute";
 
-// Layouts
-import AdminLayout from "../../layouts/AdminLayout";
-import TeacherLayout from "../../layouts/TeacherLayout";
-import ParentLayout from "../../layouts/ParentLayout";
-import StudentLayout from "../../layouts/StudentLayout";
+import Home from "@/features/common/pages/Home";
 
-// Pages
-import AdminDashboard from "../../pages/admin/Dashboard";
-import UserManagement from "../../pages/admin/UserManagement";
-import TeacherDashboard from "../../pages/teacher/Dashboard";
-import ParentDashboard from "../../pages/parent/Dashboard";
-import StudentDashboard from "../../pages/student/Dashboard";
+import AdminDashboard from "@/features/admin/pages/Dashboard";
+import UsersPage from "@/features/admin/pages/UsersPage";
 
-// Protected Route Component
-const ProtectedApp = ({ children }) => (
-  <>
-    <SignedIn>{children}</SignedIn>
-    <SignedOut>
-      <RedirectToSignIn />
-    </SignedOut>
-  </>
-);
+import ParentDashboard from "@/features/parent/pages/Dashboard";
+import StudentDashboard from "@/features/Student/pages/Dashboard";
 
-// Role-based protection (client-side). Server-side still enforces roles.
-import { useUser } from "@clerk/clerk-react";
-import { useUserRole } from "../../hooks/useUserRole";
+import MainLayout from "@/layouts/MainLayout";
 
-const RequireRole = ({ children, requiredRole }) => {
-  const { isLoaded } = useUser();
-  const { role, isLoading } = useUserRole();
 
-  if (!isLoaded || isLoading) {
-    return <div className="flex items-center justify-center h-screen">Chargement...</div>;
+function SignInPage() {
+  const { isSignedIn } = useUser();
+
+  if (isSignedIn) {
+    return <Navigate to="/" replace />;
   }
 
-  if (!requiredRole) return children;
+  return (
+    <SignIn
+      routing="path"
+      path="/sign-in"
+      afterSignInUrl="/"
+      afterSignUpUrl="/"
+    />
+  );
+}
 
-  if (role === requiredRole) return children;
+export default function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
 
-  return <Navigate to="/" replace />;
-};
+        {/* ================= AUTH ================= */}
+        <Route path="/sign-in/*" element={<SignInPage />} />
 
-const router = createBrowserRouter([
-  {
-    path: "/",
-    element: <Home />,
-  },
-  {
-    path: "/login",
-    element: <Login />,
-  },
+        <Route
+          path="/sign-up/*"
+          element={
+            <SignUp
+              routing="path"
+              path="/sign-up"
+              afterSignUpUrl="/"
+              afterSignInUrl="/"
+            />
+          }
+        />
 
-  // Admin Routes
-  {
-    path: "/admin",
-    element: (
-      <ProtectedApp>
-        <RequireRole requiredRole="admin">
-          <AdminLayout />
-        </RequireRole>
-      </ProtectedApp>
-    ),
-    children: [
-      { path: "dashboard", element: <AdminDashboard /> },
-      { path: "users", element: <UserManagement /> },
-      { path: "settings", element: <div className="p-6"><h1 className="text-2xl font-bold">Paramètres</h1></div> },
-    ],
-  },
+        {/* ================= HOME INTELLIGENT ================= */}
+        <Route path="/" element={<Home />} />
 
-  // Teacher Routes
-  {
-    path: "/teacher",
-    element: (
-      <ProtectedApp>
-        <RequireRole requiredRole="teacher">
-          <TeacherLayout />
-        </RequireRole>
-      </ProtectedApp>
-    ),
-    children: [
-      { path: "dashboard", element: <TeacherDashboard /> },
-      { path: "students", element: <div className="p-6"><h1 className="text-2xl font-bold">Mes Élèves</h1></div> },
-      { path: "grades", element: <div className="p-6"><h1 className="text-2xl font-bold">Gestion des Notes</h1></div> },
-      { path: "messages", element: <div className="p-6"><h1 className="text-2xl font-bold">Messages</h1></div> },
-    ],
-  },
+        {/* ================= ADMIN ================= */}
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute role="admin">
+              <AdminLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route path="dashboard" element={<AdminDashboard />} />
+          <Route path="users" element={<UsersPage />} />
+        </Route>
 
-  // Parent Routes
-  {
-    path: "/parent",
-    element: (
-      <ProtectedApp>
-        <RequireRole requiredRole="parent">
-          <ParentLayout />
-        </RequireRole>
-      </ProtectedApp>
-    ),
-    children: [
-      { path: "dashboard", element: <ParentDashboard /> },
-      { path: "progress", element: <div className="p-6"><h1 className="text-2xl font-bold">Progression des Enfants</h1></div> },
-      { path: "messages", element: <div className="p-6"><h1 className="text-2xl font-bold">Messages</h1></div> },
-      { path: "documents", element: <div className="p-6"><h1 className="text-2xl font-bold">Documents</h1></div> },
-    ],
-  },
+        {/* ================= PARENT ================= */}
+       <Route
+  path="/parent"
+  element={
+    <ProtectedRoute role="parent">
+      <MainLayout title="Parent Dashboard" />
+    </ProtectedRoute>
+  }
+>
+  <Route path="dashboard" element={<ParentDashboard />} />
+</Route>
+         {/* ================= STUDENT ================= */}
+<Route
+  path="/student"
+  element={
+    <ProtectedRoute role="student">
+      <MainLayout title="Student Dashboard" />
+    </ProtectedRoute>
+  }
+>
+  <Route path="dashboard" element={<StudentDashboard />} />
+</Route>
 
-  // Student Routes
-  {
-    path: "/student",
-    element: (
-      <ProtectedApp>
-        <RequireRole requiredRole="student">
-          <StudentLayout />
-        </RequireRole>
-      </ProtectedApp>
-    ),
-    children: [
-      { path: "dashboard", element: <StudentDashboard /> },
-      { path: "grades", element: <div className="p-6"><h1 className="text-2xl font-bold">Mes Notes</h1></div> },
-      { path: "homework", element: <div className="p-6"><h1 className="text-2xl font-bold">Mes Devoirs</h1></div> },
-      { path: "messages", element: <div className="p-6"><h1 className="text-2xl font-bold">Messages</h1></div> },
-    ],
-  },
-]);
+        {/* ================= FALLBACK ================= */}
+        <Route path="*" element={<Navigate to="/" replace />} />
 
-export default router;
+      </Routes>
+    </BrowserRouter>
+  );
+}

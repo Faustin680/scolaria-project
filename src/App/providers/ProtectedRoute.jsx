@@ -1,26 +1,18 @@
-import { SignedIn, SignedOut, RedirectToSignIn } from "@clerk/clerk-react";
-import { useUserRole } from "../../hooks/useUserRole";
+import { useUser } from "@clerk/clerk-react";
 import { Navigate } from "react-router-dom";
 
-export const ProtectedRoute = ({ children, requiredRole }) => {
-  const { role, isLoading } = useUserRole();
+export default function ProtectedRoute({ children, role }) {
+  const { isLoaded, isSignedIn, user } = useUser();
 
-  if (isLoading) {
-    return <div className="flex items-center justify-center h-screen">Chargement...</div>;
+  if (!isLoaded) return null;
+
+  if (!isSignedIn) {
+    return <Navigate to="/sign-in" replace />;
   }
 
-  return (
-    <>
-      <SignedIn>
-        {requiredRole && role !== requiredRole ? (
-          <Navigate to="/" replace />
-        ) : (
-          children
-        )}
-      </SignedIn>
-      <SignedOut>
-        <RedirectToSignIn />
-      </SignedOut>
-    </>
-  );
-};
+  if (role && user?.publicMetadata?.role !== role) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
